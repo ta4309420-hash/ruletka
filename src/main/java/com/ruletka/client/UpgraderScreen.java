@@ -345,7 +345,13 @@ public class UpgraderScreen extends Screen {
         }
         if (!s.isEmpty()) {
             ctx.drawItem(s, x + 1, y + 1);
-            if (s.getCount() > 1) ctx.drawStackOverlay(textRenderer, s, x + 1, y + 1);
+            if (s.getCount() > 1) {
+                String cnt = String.valueOf(s.getCount());
+                ctx.getMatrices().push();
+                ctx.getMatrices().translate(0f, 0f, 200f);
+                ctx.drawText(textRenderer, cnt, x + 17 - textRenderer.getWidth(cnt), y + 9, 0xFFFFFFFF, true);
+                ctx.getMatrices().pop();
+            }
             if (hit(mouseX, mouseY, x, y, 18, 18)) hoverStack = s;
         }
     }
