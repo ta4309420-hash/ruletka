@@ -1,10 +1,7 @@
 package com.ruletka.client;
 
-import java.util.List;
-
 import com.ruletka.OrganActionPayload;
 import com.ruletka.Organs;
-import com.ruletka.Values;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.DrawContext;
@@ -14,8 +11,13 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
-/** Чёрный рынок органов: продать орган за предметы или вернуть за плату. */
+/** Чёрный рынок органов: продать орган за случайный лут или вернуть за плату. Две колонки. */
 public class OrganScreen extends Screen {
+    private static final int ROW = 20;
+    private static final int COL_W = 270;
+    private static final int NAME_W = 100;
+    private static final int BTN_W = 165;
+
     private static OrganScreen current;
     private int mask;
 
@@ -44,50 +46,66 @@ public class OrganScreen extends Screen {
         if (current == this) current = null;
     }
 
+    private int perCol() {
+        return (Organs.ALL.length + 1) / 2;
+    }
+
+    private int top() {
+        return Math.max(30, height / 2 - (perCol() * ROW) / 2 - 6);
+    }
+
+    private int left() {
+        return width / 2 - COL_W;
+    }
+
     @Override
     protected void init() {
         current = this;
-        int cx = width / 2;
-        int top = Math.max(24, height / 2 - (Organs.ALL.length * 22) / 2);
+        int top = top();
+        int left = left();
         for (int i = 0; i < Organs.ALL.length; i++) {
             final int idx = i;
             Organs.Organ o = Organs.ALL[i];
             boolean miss = Organs.missing(mask, i);
             Text label;
             if (!miss) {
-                label = Text.literal("Продать → ").formatted(Formatting.YELLOW).append(payText(Organs.sellValue(i)));
+                label = Text.literal("Продать → случайный лут").formatted(Formatting.YELLOW);
             } else {
                 label = Text.literal("Вернуть: " + o.costCount() + "× ").formatted(Formatting.GREEN)
                         .append(new ItemStack(o.costItem()).getName());
             }
+            int col = i / perCol();
+            int row = i % perCol();
+            int x = left + col * COL_W + NAME_W;
             ButtonWidget b = ButtonWidget.builder(label,
                     btn -> ClientPlayNetworking.send(new OrganActionPayload(idx, !Organs.missing(mask, idx))))
-                    .dimensions(cx + 20, top + i * 22, 190, 19).build();
+                    .dimensions(x, top + row * ROW, BTN_W, ROW - 2).build();
             addDrawableChild(b);
         }
-    }
-
-    private static Text payText(int value) {
-        List<ItemStack> pay = Values.payout(value);
-        if (pay.isEmpty()) return Text.literal("ничего");
-        Text t = Text.literal(pay.get(0).getCount() + "× ").append(pay.get(0).getName());
-        if (pay.size() > 1) t = t.copy().append(Text.literal(", " + pay.get(1).getCount() + "× ").append(pay.get(1).getName()));
-        return t;
+        ButtonWidget rnd = ButtonWidget.builder(
+                Text.literal("Удалить СЛУЧАЙНЫЙ орган (случайный лут)").formatted(Formatting.RED),
+                btn -> ClientPlayNetworking.send(new OrganActionPayload(Organs.ALL.length, true)))
+                .dimensions(width / 2 - 130, top + perCol() * ROW + 6, 260, 20).build();
+        addDrawableChild(rnd);
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
-        int cx = width / 2;
-        int top = Math.max(24, height / 2 - (Organs.ALL.length * 22) / 2);
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("ЧЁРНЫЙ РЫНОК ОРГАНОВ"), cx, top - 18, 0xFFFFD34D);
+        int top = top();
+        int left = left();
+        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("ЧЁРНЫЙ РЫНОК ОРГАНОВ"), width / 2, top - 22, 0xFFFFD34D);
+        ctx.drawCenteredTextWithShadow(textRenderer,
+                Text.literal("Продал орган — получил случайный лут. Вернуть можно только за плату."),
+                width / 2, top - 11, 0xFFAAAAAA);
         for (int i = 0; i < Organs.ALL.length; i++) {
             Organs.Organ o = Organs.ALL[i];
             boolean miss = Organs.missing(mask, i);
-            int y = top + i * 22 + 5;
-            ctx.drawTextWithShadow(textRenderer, Text.literal(o.name()), cx - 210, y, miss ? 0xFFFF7777 : 0xFFFFFFFF);
-            ctx.drawTextWithShadow(textRenderer, Text.literal(miss ? "ПРОДАН (" + o.penalty() + ")" : "на месте"),
-                    cx - 120, y, miss ? 0xFFFF7777 : 0xFF77FF77);
+            int col = i / perCol();
+            int row = i % perCol();
+            int x = left + col * COL_W;
+            int y = top + row * ROW + 5;
+            ctx.drawTextWithShadow(textRenderer, Text.literal(o.name()), x, y, miss ? 0xFFFF7777 : 0xFFFFFFFF);
         }
     }
 }

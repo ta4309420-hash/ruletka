@@ -6,6 +6,7 @@
   "description": "Рулетка судеб и заданий каждые 20 секунд, орган-рынок и апгрейдер на R.",
   "authors": ["Ты"],
   "license": "MIT",
+  "icon": "assets/ruletka/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": ["com.ruletka.Ruletka"],

@@ -122,4 +122,44 @@ public final class Values {
         }
         return out;
     }
+
+    private static final Item[] LOOT = {
+            Items.COBBLESTONE, Items.COAL, Items.COPPER_INGOT, Items.IRON_INGOT, Items.GOLD_INGOT, Items.REDSTONE,
+            Items.LAPIS_LAZULI, Items.QUARTZ, Items.EMERALD, Items.DIAMOND, Items.NETHERITE_SCRAP, Items.ENDER_PEARL,
+            Items.BLAZE_ROD, Items.GHAST_TEAR, Items.SLIME_BALL, Items.GUNPOWDER, Items.LEATHER, Items.STRING,
+            Items.BONE, Items.FEATHER, Items.OBSIDIAN, Items.TNT, Items.EXPERIENCE_BOTTLE, Items.ENDER_EYE,
+            Items.GOLDEN_APPLE, Items.COOKED_BEEF, Items.BREAD, Items.APPLE, Items.SHULKER_SHELL,
+            Items.IRON_BLOCK, Items.GOLD_BLOCK, Items.EMERALD_BLOCK, Items.DIAMOND_BLOCK, Items.TOTEM_OF_UNDYING,
+            Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE, Items.TRIDENT, Items.NETHERITE_INGOT,
+            Items.ENCHANTED_GOLDEN_APPLE, Items.ELYTRA, Items.NETHER_STAR,
+    };
+
+    private static final java.util.Random RNG = new java.util.Random();
+
+    /** Случайный лут на сумму примерно value: каждый раз разные предметы. */
+    public static List<ItemStack> randomLoot(long value) {
+        List<ItemStack> out = new ArrayList<>();
+        long rem = value;
+        for (int step = 0; step < 6 && rem > 0; step++) {
+            List<Item> good = new ArrayList<>();
+            List<Item> any = new ArrayList<>();
+            for (Item it : LOOT) {
+                int v = of(it);
+                if (v > rem) continue;
+                any.add(it);
+                if (v * 6L >= rem) good.add(it);
+            }
+            if (any.isEmpty()) break;
+            List<Item> src = good.isEmpty() ? any : good;
+            Item it = src.get(RNG.nextInt(src.size()));
+            int v = of(it);
+            int maxN = (int) Math.max(1, Math.min(it.getMaxCount(), rem / v));
+            int n = 1 + RNG.nextInt(maxN);
+            if (step == 5) n = maxN;
+            out.add(new ItemStack(it, n));
+            rem -= (long) n * v;
+        }
+        if (rem > 0) out.addAll(payout(rem));
+        return out;
+    }
 }

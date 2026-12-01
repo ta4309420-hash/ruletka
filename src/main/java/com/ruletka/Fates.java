@@ -440,6 +440,11 @@ public final class Fates {
         });
         add(RARE, "Принудительная донорская акция", "Ты теряешь случайный орган, но получаешь предметы взамен.",
                 Manager::forceSellRandomOrgan);
+        add(UNCOMMON, "Лёгкая ампутация", "Случайный орган удаляется, взамен случайный лут.", Manager::forceSellRandomOrgan);
+        add(COMMON, "Анализы не помогли", "Врачи без спроса забирают случайный орган.", Manager::forceSellRandomOrgan);
+        add(RARE, "Двойная операция", "Сразу два случайных органа удаляются!", p -> Manager.removeRandomOrgans(p, 2));
+        add(EPIC, "Органный шторм", "Три случайных органа улетают, лут тоже случайный.", p -> Manager.removeRandomOrgans(p, 3));
+        add(LEGENDARY, "Разбор на запчасти", "Пять случайных органов удаляются разом!", p -> Manager.removeRandomOrgans(p, 5));
 
         fx(RARE, "Скорость ветра", SPEED, 120, 3);
         fx(RARE, "Сила воина", STRENGTH, 90, 2);

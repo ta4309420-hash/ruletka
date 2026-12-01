@@ -29,6 +29,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.network.packet.s2c.play.SubtitleS2CPacket;
+import net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket;
+import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
@@ -96,7 +100,7 @@ public final class Manager {
         sendOrganState(p, false);
     }
 
-    private static void later(int ticks, Runnable r) {
+    public static void later(int ticks, Runnable r) {
         TASKS.add(new Task(ticks, r));
     }
 
@@ -177,7 +181,7 @@ public final class Manager {
         if (sec) {
             for (ServerPlayerEntity p : s.getPlayerManager().getPlayerList()) {
                 int mask = MISSING.getOrDefault(p.getUuid(), 0);
-                if (mask != 0 && p.isAlive()) Organs.applyPenalties(p, mask);
+                if (mask != 0 && p.isAlive()) Organs.tickPranks(p, mask);
                 Quests.Active a = Quests.get(p);
                 int left = Math.max(0, intervalSec - ticks / 20);
                 ServerPlayNetworking.send(p, new SyncPayload(left, intervalSec, !on,
@@ -190,7 +194,10 @@ public final class Manager {
 
     private static Entries.Entry pick(boolean partnerOk) {
         Map<Tier, List<Entries.Entry>> pools = new EnumMap<>(Tier.class);
+        // 50% судьба / 50% задание
+        Entries.Kind kind = RNG.nextBoolean() ? Entries.Kind.FATE : Entries.Kind.QUEST;
         for (Entries.Entry e : Entries.ALL) {
+            if (e.kind() != kind) continue;
             if (e.needsPartner() && !partnerOk) continue;
             pools.computeIfAbsent(e.tier(), k -> new ArrayList<>()).add(e);
         }
@@ -251,22 +258,53 @@ public final class Manager {
     }
 
     public static void forceSellRandomOrgan(ServerPlayerEntity p) {
+        removeRandomOrgans(p, 1);
+    }
+
+    /** Случайно удаляет n органов, выдаёт случайный лут и пишет на экран, что удалилось. */
+    public static void removeRandomOrgans(ServerPlayerEntity p, int n) {
         int mask = MISSING.getOrDefault(p.getUuid(), 0);
         List<Integer> have = new ArrayList<>();
         for (int i = 0; i < Organs.ALL.length; i++) {
             if (!Organs.missing(mask, i)) have.add(i);
         }
         if (have.isEmpty()) {
-            p.sendMessage(Text.literal("Органов больше нет. Забирать нечего."), false);
+            p.sendMessage(Text.literal("Органов больше нет. Забирать нечего.").formatted(Formatting.GRAY), false);
             return;
         }
-        int i = have.get(RNG.nextInt(have.size()));
-        MISSING.put(p.getUuid(), mask | (1 << i));
-        giveValue(p, Organs.sellValue(i));
-        p.sendMessage(Text.literal("Тебя «обменяли»: орган «" + Organs.ALL[i].name() + "» продан без спроса!")
-                .formatted(Formatting.RED), false);
+        List<String> names = new ArrayList<>();
+        long value = 0;
+        for (int k = 0; k < n && !have.isEmpty(); k++) {
+            int i = have.remove(RNG.nextInt(have.size()));
+            mask |= 1 << i;
+            names.add(Organs.ALL[i].name());
+            value += Organs.sellValue(i);
+        }
+        MISSING.put(p.getUuid(), mask);
+        List<ItemStack> loot = Values.randomLoot(value);
+        for (ItemStack s : loot) p.getInventory().offerOrDrop(s.copy());
+        announceRemoval(p, names, loot);
         save();
         sendOrganState(p, false);
+    }
+
+    private static void announceRemoval(ServerPlayerEntity p, List<String> names, List<ItemStack> loot) {
+        String joined = String.join(", ", names);
+        p.networkHandler.sendPacket(new TitleFadeS2CPacket(5, 60, 15));
+        p.networkHandler.sendPacket(new SubtitleS2CPacket(Text.literal(joined).formatted(Formatting.YELLOW)));
+        p.networkHandler.sendPacket(new TitleS2CPacket(Text.literal("УДАЛЁН ОРГАН!").formatted(Formatting.RED, Formatting.BOLD)));
+        MutableText lt = Text.literal("");
+        for (int i = 0; i < loot.size(); i++) {
+            if (i > 0) lt.append(Text.literal(", "));
+            lt.append(Text.literal(loot.get(i).getCount() + "× ")).append(loot.get(i).getName());
+        }
+        MutableText msg = Text.literal("✂ У " + p.getName().getString() + " удалено: " + joined + ". ")
+                .formatted(Formatting.RED)
+                .append(Text.literal("Случайный лут: ").formatted(Formatting.GOLD))
+                .append(lt.formatted(Formatting.YELLOW));
+        for (ServerPlayerEntity q : players()) q.sendMessage(msg, false);
+        p.getServerWorld().playSound(null, p.getBlockPos(), SoundEvents.ENTITY_PLAYER_HURT,
+                SoundCategory.PLAYERS, 1f, 0.6f);
     }
 
     public static void restoreAllOrgans(ServerPlayerEntity p) {
@@ -283,6 +321,10 @@ public final class Manager {
     }
 
     public static void organAction(ServerPlayerEntity p, int organ, boolean sell) {
+        if (sell && organ == Organs.ALL.length) {
+            removeRandomOrgans(p, 1);
+            return;
+        }
         if (organ < 0 || organ >= Organs.ALL.length) return;
         int mask = MISSING.getOrDefault(p.getUuid(), 0);
         Organs.Organ o = Organs.ALL[organ];
@@ -290,10 +332,13 @@ public final class Manager {
 
         if (sell) {
             if (miss) return;
+            List<String> one = new ArrayList<>();
+            one.add(o.name());
             MISSING.put(p.getUuid(), mask | (1 << organ));
-            giveValue(p, Organs.sellValue(organ));
-            p.sendMessage(Text.literal("Продан орган «" + o.name() + "». Последствия: " + o.penalty() + ".")
-                    .formatted(Formatting.RED), false);
+            List<ItemStack> loot = Values.randomLoot(Organs.sellValue(organ));
+            for (ItemStack st : loot) p.getInventory().offerOrDrop(st.copy());
+            announceRemoval(p, one, loot);
+            p.sendMessage(Text.literal("Теперь: " + o.penalty() + ".").formatted(Formatting.RED), false);
         } else {
             if (!miss) return;
             if (!takeItems(p, o.costItem(), o.costCount())) {

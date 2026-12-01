@@ -80,6 +80,10 @@ public final class Quests {
         return p.getStatHandler().getStat(Stats.CUSTOM.getOrCreateStat(Stats.DAMAGE_TAKEN));
     }
 
+    private static int stat(ServerPlayerEntity p, net.minecraft.util.Identifier id) {
+        return p.getStatHandler().getStat(Stats.CUSTOM.getOrCreateStat(id));
+    }
+
     private static int countTag(ServerPlayerEntity p, TagKey<Item> tag) {
         int n = 0;
         for (int i = 0; i < p.getInventory().size(); i++) {
@@ -184,6 +188,117 @@ public final class Quests {
                 else t[0] = 0;
                 return t[0] >= 200 ? 1 : 0;
             };
+        });
+
+        // ── ещё «не делай»
+        q(COMMON, "Не приседай!", "Не приседай ни разу.", 40, true, false, 150, p -> pl -> pl.isSneaking() ? -1 : 0);
+        q(COMMON, "Не смотри вниз", "Не опускай взгляд вниз.", 30, true, false, 150, p -> pl -> pl.getPitch() > 35f ? -1 : 0);
+        q(UNCOMMON, "Не ешь!", "Не ешь ничего.", 60, true, false, 250, p -> {
+            int base = p.getHungerManager().getFoodLevel();
+            return pl -> pl.getHungerManager().getFoodLevel() > base ? -1 : 0;
+        });
+        q(UNCOMMON, "Не плавай", "Не заходи в воду.", 45, true, false, 250, p -> pl -> pl.isTouchingWater() ? -1 : 0);
+        q(UNCOMMON, "Статуя", "Не двигай мышкой и не ходи.", 15, true, false, 250, p -> {
+            Vec3d s = p.getPos();
+            float yaw = p.getYaw();
+            return pl -> pl.getPos().distanceTo(s) > 1.0 || Math.abs(MathHelper.wrapDegrees(pl.getYaw() - yaw)) > 25f ? -1 : 0;
+        });
+
+        // ── ещё «сделай»
+        q(COMMON, "Ходок", "Пройди 30 блоков пешком.", 60, false, false, 150, p -> {
+            int base = stat(p, Stats.WALK_ONE_CM);
+            return pl -> stat(pl, Stats.WALK_ONE_CM) - base >= 3000 ? 1 : 0;
+        });
+        q(UNCOMMON, "Спринтер", "Пробеги 60 блоков в спринте.", 60, false, false, 300, p -> {
+            int base = stat(p, Stats.SPRINT_ONE_CM);
+            return pl -> stat(pl, Stats.SPRINT_ONE_CM) - base >= 6000 ? 1 : 0;
+        });
+        q(UNCOMMON, "Супер-кролик", "Подпрыгни 40 раз.", 45, false, false, 300, p -> {
+            int base = jumps(p);
+            return pl -> jumps(pl) - base >= 40 ? 1 : 0;
+        });
+        q(UNCOMMON, "Карусель", "Покрутись на 10 оборотов.", 40, false, false, 300, p -> {
+            float[] last = {p.getYaw()};
+            double[] sum = {0};
+            return pl -> {
+                float y = pl.getYaw();
+                sum[0] += Math.abs(MathHelper.wrapDegrees(y - last[0]));
+                last[0] = y;
+                return sum[0] >= 3600 ? 1 : 0;
+            };
+        });
+        q(UNCOMMON, "Купание", "Побудь в воде 10 секунд суммарно.", 90, false, false, 300, p -> {
+            int[] t = {0};
+            return pl -> {
+                if (pl.isTouchingWater()) t[0]++;
+                return t[0] >= 200 ? 1 : 0;
+            };
+        });
+        q(UNCOMMON, "Бездна", "Спустись на 15 блоков вниз.", 90, false, false, 400, p -> {
+            double y0 = p.getY();
+            return pl -> pl.getY() <= y0 - 15 ? 1 : 0;
+        });
+        q(RARE, "Небоскрёб", "Поднимись на 20 блоков вверх.", 90, false, false, 600, p -> {
+            double y0 = p.getY();
+            return pl -> pl.getY() >= y0 + 20 ? 1 : 0;
+        });
+        q(RARE, "Дальний поход", "Отойди на 150 блоков от старта.", 120, false, false, 700, p -> {
+            Vec3d s = p.getPos();
+            return pl -> Math.hypot(pl.getX() - s.x, pl.getZ() - s.z) >= 150 ? 1 : 0;
+        });
+        q(RARE, "Зачистка", "Убей 6 мобов.", 150, false, false, 800, p -> {
+            int base = kills(p);
+            return pl -> kills(pl) - base >= 6 ? 1 : 0;
+        });
+        q(EPIC, "Резня", "Убей 12 мобов.", 240, false, false, 1500, p -> {
+            int base = kills(p);
+            return pl -> kills(pl) - base >= 12 ? 1 : 0;
+        });
+
+        // ── ещё «принеси предмет»
+        qItem(COMMON, "Палочки-выручалочки", "Собери 16 палок.", Items.STICK, 16, 90, 150);
+        qItem(COMMON, "Угольщик", "Принеси 8 угля.", Items.COAL, 8, 120, 200);
+        qItem(COMMON, "Хлеб насущный", "Принеси 3 хлеба.", Items.BREAD, 3, 120, 200);
+        qItem(COMMON, "Пляжный отдых", "Собери 16 песка.", Items.SAND, 16, 90, 150);
+        qItem(COMMON, "Земляной червь", "Собери 32 земли.", Items.DIRT, 32, 90, 150);
+        qItem(COMMON, "Нитки", "Собери 4 нитки.", Items.STRING, 4, 150, 200);
+        qItem(COMMON, "Костяной склад", "Собери 4 кости.", Items.BONE, 4, 150, 200);
+        qItem(COMMON, "Факелы", "Принеси 8 факелов.", Items.TORCH, 8, 120, 200);
+        qItem(UNCOMMON, "Красная пыль", "Принеси 8 красной пыли.", Items.REDSTONE, 8, 150, 300);
+        qItem(UNCOMMON, "Синий камень", "Принеси 8 лазурита.", Items.LAPIS_LAZULI, 8, 180, 300);
+        qItem(UNCOMMON, "Медный монолог", "Принеси 6 медных слитков.", Items.COPPER_INGOT, 6, 150, 300);
+        qItem(UNCOMMON, "Порох", "Принеси 3 пороха.", Items.GUNPOWDER, 3, 180, 350);
+        qItem(UNCOMMON, "Железная рука", "Принеси 8 железных слитков.", Items.IRON_INGOT, 8, 180, 450);
+        qItem(RARE, "Изумрудная мечта", "Принеси 1 изумруд.", Items.EMERALD, 1, 240, 800);
+        qItem(RARE, "Три алмаза", "Принеси 3 алмаза.", Items.DIAMOND, 3, 300, 1200);
+        qItem(RARE, "Обсидиановый вызов", "Принеси 1 обсидиан.", Items.OBSIDIAN, 1, 240, 600);
+        qItem(EPIC, "Жемчужина", "Принеси жемчуг Края.", Items.ENDER_PEARL, 1, 300, 1500);
+        qItem(EPIC, "Золотое яблоко", "Принеси золотое яблоко.", Items.GOLDEN_APPLE, 1, 300, 1500);
+        qItem(LEGENDARY, "Незерит или смерть", "Принеси 1 незеритовый обломок.", Items.NETHERITE_SCRAP, 1, 420, 3000);
+        q(COMMON, "Доски!", "Собери 16 досок любого дерева.", 90, false, false, 200,
+                p -> pl -> countTag(pl, ItemTags.PLANKS) >= 16 ? 1 : 0);
+        q(COMMON, "Овечья шерсть", "Собери 3 шерсти любого цвета.", 120, false, false, 200,
+                p -> pl -> countTag(pl, ItemTags.WOOL) >= 3 ? 1 : 0);
+        q(COMMON, "Озеленитель", "Собери 3 саженца.", 120, false, false, 200,
+                p -> pl -> countTag(pl, ItemTags.SAPLINGS) >= 3 ? 1 : 0);
+
+        // ── ещё с другом
+        q(UNCOMMON, "Держись рядом", "Будь рядом с другом (до 5 блоков) 15 секунд подряд.", 90, false, true, 400, p -> {
+            int[] t = {0};
+            return pl -> {
+                ServerPlayerEntity f = Manager.partner(pl);
+                if (f != null && f.distanceTo(pl) <= 5) t[0]++;
+                else t[0] = 0;
+                return t[0] >= 300 ? 1 : 0;
+            };
+        });
+        q(RARE, "Разбежались", "Разойдитесь с другом на 40 блоков.", 90, false, true, 600, p -> pl -> {
+            ServerPlayerEntity f = Manager.partner(pl);
+            return f != null && f.distanceTo(pl) >= 40 ? 1 : 0;
+        });
+        q(RARE, "Не отходи от друга", "Не отходи от друга дальше 10 блоков.", 45, true, true, 600, p -> pl -> {
+            ServerPlayerEntity f = Manager.partner(pl);
+            return f != null && f.distanceTo(pl) > 10 ? -1 : 0;
         });
     }
 
