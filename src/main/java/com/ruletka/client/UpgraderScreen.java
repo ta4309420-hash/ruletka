@@ -48,6 +48,7 @@ public class UpgraderScreen extends Screen {
     private boolean whole = false;
     private int selectedSlot = -1;
     private Item target = null;
+    private int targetCount = 1;
 
     private boolean spinning;
     private boolean hasResult;
@@ -64,6 +65,7 @@ public class UpgraderScreen extends Screen {
     private ButtonWidget countBtn;
     private ButtonWidget goBtn;
     private ButtonWidget resetBtn;
+    private ButtonWidget[] cntBtns;
     private TextFieldWidget search;
 
     private String query = "";
@@ -152,10 +154,21 @@ public class UpgraderScreen extends Screen {
 
         resetBtn = ButtonWidget.builder(Text.literal("Сбросить цель"), b -> {
             target = null;
+            targetCount = 1;
             hasResult = false;
             refresh();
         }).dimensions(rx, 204, GRID, 16).build();
         addDrawableChild(resetBtn);
+
+        String[] cl = {"-8", "-1", "+1", "+8"};
+        int[] cd = {-8, -1, 1, 8};
+        cntBtns = new ButtonWidget[4];
+        for (int i = 0; i < 4; i++) {
+            final int d = cd[i];
+            cntBtns[i] = ButtonWidget.builder(Text.literal(cl[i]), b -> changeCount(d))
+                    .dimensions(rx + i * 41, 222, 39, 16).build();
+            addDrawableChild(cntBtns[i]);
+        }
 
         goBtn = ButtonWidget.builder(Text.literal("УЛУЧШИТЬ"), b -> go())
                 .dimensions(cx - 60, rowY + 44, 120, 22).build();
@@ -209,11 +222,18 @@ public class UpgraderScreen extends Screen {
     /** Шанс (в десятых долях %) при выбранной цели; меньше 1 — цель слишком дорогая. */
     private long rawTenths() {
         if (target == null) return tenths;
-        return inValue() * 1000L / Math.max(1, Values.of(target));
+        return inValue() * 1000L / ((long) Math.max(1, Values.of(target)) * targetCount);
     }
 
     private boolean tooExpensive() {
         return target != null && inValue() > 0 && rawTenths() < 1;
+    }
+
+    private void changeCount(int d) {
+        if (spinning || target == null) return;
+        targetCount = Math.max(1, Math.min(256, targetCount + d));
+        hasResult = false;
+        refresh();
     }
 
     private void refresh() {
@@ -229,13 +249,14 @@ public class UpgraderScreen extends Screen {
         }
         countBtn.setMessage(Text.literal(whole ? "Количество: вся стопка" : "Количество: 1 шт."));
         resetBtn.active = target != null && !spinning;
+        for (ButtonWidget b : cntBtns) b.active = target != null && !spinning;
         goBtn.active = !spinning;
     }
 
     private void go() {
         if (spinning || slotStack().isEmpty() || tooExpensive()) return;
         String t = target == null ? "" : Registries.ITEM.getId(target).toString();
-        ClientPlayNetworking.send(new UpgradePayload(tenths, whole, selectedSlot, t));
+        ClientPlayNetworking.send(new UpgradePayload(tenths, whole, selectedSlot, t, targetCount));
     }
 
     private void begin(UpgradeResultPayload p) {
@@ -248,7 +269,7 @@ public class UpgraderScreen extends Screen {
         rewardName = "";
         if (!p.reward().isEmpty()) {
             Identifier id = Identifier.tryParse(p.reward());
-            if (id != null && Registries.ITEM.containsId(id)) rewardName = new ItemStack(Registries.ITEM.get(id)).getName().getString();
+            if (id != null && Registries.ITEM.containsId(id)) rewardName = new ItemStack(Registries.ITEM.get(id)).getName().getString() + " ×" + targetCount;
         }
         spinStart = System.currentTimeMillis();
         finalTheta = -(5 * 360.0 + rollPct100 * 0.036);
@@ -306,6 +327,7 @@ public class UpgraderScreen extends Screen {
             int t = targetAt(mx, my);
             if (t >= 0) {
                 target = shown.get(t);
+                targetCount = 1;
                 hasResult = false;
                 refresh();
                 return true;
@@ -499,7 +521,7 @@ public class UpgraderScreen extends Screen {
             ctx.drawItem(new ItemStack(target), (rx + 6) / 2, (ty + 8) / 2);
             ctx.getMatrices().pop();
             ctx.drawTextWithShadow(textRenderer, new ItemStack(target).getName(), rx + 44, ty + 6, 0xFFFFFFFF);
-            ctx.drawTextWithShadow(textRenderer, Text.literal("Ценность: " + Values.of(target)), rx + 44, ty + 18, 0xFFAAAAAA);
+            ctx.drawTextWithShadow(textRenderer, Text.literal(targetCount + " шт. = " + ((long) Values.of(target) * targetCount)), rx + 44, ty + 18, 0xFFAAAAAA);
             String ch = in.isEmpty() ? "Положи предмет" : (tooExpensive() ? "Слишком дорого!" : "Шанс: " + pctText(tenths));
             ctx.drawTextWithShadow(textRenderer, Text.literal(ch), rx + 44, ty + 30, tooExpensive() ? 0xFFFF7777 : 0xFFFFE08A);
         }

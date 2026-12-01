@@ -53,7 +53,7 @@ public class Ruletka implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(OrganActionPayload.ID, OrganActionPayload.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(UpgradePayload.ID, (payload, ctx) ->
-                ctx.server().execute(() -> Manager.upgrade(ctx.player(), payload.tenths(), payload.whole(), payload.slot(), payload.target())));
+                ctx.server().execute(() -> Manager.upgrade(ctx.player(), payload.tenths(), payload.whole(), payload.slot(), payload.target(), payload.count())));
         ServerPlayNetworking.registerGlobalReceiver(OrganActionPayload.ID, (payload, ctx) ->
                 ctx.server().execute(() -> Manager.organAction(ctx.player(), payload.organ(), payload.sell())));
 

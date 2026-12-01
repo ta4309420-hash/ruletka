@@ -324,7 +324,7 @@ public final class Manager {
 
     // ───────────── апгрейдер ─────────────
 
-    public static void upgrade(ServerPlayerEntity p, int tenths, boolean whole, int slot, String targetId) {
+    public static void upgrade(ServerPlayerEntity p, int tenths, boolean whole, int slot, String targetId, int count) {
         int now = server.getTicks();
         if (UPGRADE_BUSY.getOrDefault(p.getUuid(), 0) > now) return;
         if (slot < 0 || slot >= 36) return;
@@ -337,6 +337,7 @@ public final class Manager {
         int n = whole ? st.getCount() : 1;
         long inValue = (long) Values.of(st.getItem()) * n;
 
+        int cnt = Math.max(1, Math.min(256, count));
         Item tgt = null;
         if (!targetId.isEmpty()) {
             Identifier id = Identifier.tryParse(targetId);
@@ -346,7 +347,7 @@ public final class Manager {
                 p.sendMessage(Text.literal("Этот предмет нельзя получить апгрейдом!").formatted(Formatting.RED), true);
                 return;
             }
-            long raw = inValue * 1000L / Math.max(1, Values.of(tgt));
+            long raw = inValue * 1000L / ((long) Math.max(1, Values.of(tgt)) * cnt);
             if (raw < 1) {
                 p.sendMessage(Text.literal("Цель слишком дорогая для этого предмета.").formatted(Formatting.RED), true);
                 return;
@@ -358,7 +359,7 @@ public final class Manager {
 
         int roll100 = RNG.nextInt(10000);
         boolean win = roll100 < tenths * 10;
-        long target = tgt != null ? Values.of(tgt) : Math.min(5_000_000L, inValue * 1000L / tenths);
+        long target = tgt != null ? (long) Values.of(tgt) * cnt : Math.min(5_000_000L, inValue * 1000L / tenths);
 
         st.decrement(n);
         UPGRADE_BUSY.put(p.getUuid(), now + UPGRADE_DELAY + 10);
@@ -368,12 +369,20 @@ public final class Manager {
         UUID uid = p.getUuid();
         long fTarget = target;
         Item fTgt = tgt;
+        int fCnt = cnt;
         later(UPGRADE_DELAY, () -> {
             if (server == null) return;
             ServerPlayerEntity q = server.getPlayerManager().getPlayer(uid);
             if (q == null) return;
             if (win) {
-                if (fTgt != null) q.getInventory().offerOrDrop(new ItemStack(fTgt));
+                if (fTgt != null) {
+                    int left = fCnt;
+                    while (left > 0) {
+                        int c = Math.min(left, fTgt.getMaxCount());
+                        q.getInventory().offerOrDrop(new ItemStack(fTgt, c));
+                        left -= c;
+                    }
+                }
                 else giveValue(q, fTarget);
                 q.sendMessage(Text.literal("✔ Апгрейд удался!").formatted(Formatting.GREEN), false);
                 q.getServerWorld().playSound(null, q.getBlockPos(), SoundEvents.ENTITY_PLAYER_LEVELUP,
