@@ -404,12 +404,12 @@ public final class Manager {
 
         int roll100 = RNG.nextInt(10000);
         boolean win = roll100 < tenths * 10;
-        long target = tgt != null ? (long) Values.of(tgt) * cnt : Math.min(5_000_000L, inValue * 1000L / tenths);
+        long target = tgt != null ? (long) Values.of(tgt) * cnt : Math.min(1_500_000_000L, inValue * 1000L / tenths);
 
         st.decrement(n);
         UPGRADE_BUSY.put(p.getUuid(), now + UPGRADE_DELAY + 10);
         String rewardId = tgt != null ? Registries.ITEM.getId(tgt).toString() : "";
-        ServerPlayNetworking.send(p, new UpgradeResultPayload(roll100, win, tenths, (int) target, rewardId));
+        ServerPlayNetworking.send(p, new UpgradeResultPayload(roll100, win, tenths, (int) Math.min(Integer.MAX_VALUE, target), rewardId));
 
         UUID uid = p.getUuid();
         long fTarget = target;

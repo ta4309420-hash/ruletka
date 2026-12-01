@@ -335,7 +335,7 @@ public final class Quests {
     }
 
     private static void success(ServerPlayerEntity p, Def d) {
-        for (ItemStack s : Values.payout(d.reward())) p.getInventory().offerOrDrop(s);
+        for (ItemStack s : Values.payout((long) d.reward() * Values.K)) p.getInventory().offerOrDrop(s);
         p.sendMessage(Text.literal("✔ Задание выполнено: " + d.name() + "! Награда получена.")
                 .formatted(Formatting.GREEN, Formatting.BOLD), false);
         p.getServerWorld().playSound(null, p.getBlockPos(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,

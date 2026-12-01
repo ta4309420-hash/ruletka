@@ -121,12 +121,12 @@ public class UpgraderScreen extends Screen {
         current = this;
         int cx = width / 2;
         int cy = wheelCenterY();
-        lx = Math.max(2, cx - 251);
-        rx = Math.min(width - GRID - 2, cx + 89);
+        lx = Math.max(2, cx - 131 - GRID);
+        rx = Math.min(width - GRID - 2, cx + 131);
         int rowY = cy + R_OUT + 14;
 
         chanceBtns = new ButtonWidget[CHANCES.length];
-        int bw = 36;
+        int bw = 30;
         int startX = cx - (CHANCES.length * (bw + 2) - 2) / 2;
         for (int i = 0; i < CHANCES.length; i++) {
             final int v = CHANCES[i];
@@ -136,7 +136,7 @@ public class UpgraderScreen extends Screen {
         }
 
         multBtns = new ButtonWidget[MULTS.length];
-        int mw = 50;
+        int mw = 46;
         int mx = cx - (MULTS.length * (mw + 2) - 2) / 2;
         for (int i = 0; i < MULTS.length; i++) {
             final int m = MULTS[i];
