@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "ruletka",
+  "version": "${version}",
+  "name": "Рофл-Рулетка",
+  "description": "Рулетка судеб и заданий каждые 20 секунд, орган-рынок и апгрейдер на R.",
+  "authors": ["Ты"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.ruletka.Ruletka"],
+    "client": ["com.ruletka.client.RuClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

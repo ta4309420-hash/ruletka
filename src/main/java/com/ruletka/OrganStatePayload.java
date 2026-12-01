@@ -1,0 +1,20 @@
+package com.ruletka;
+
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.util.Identifier;
+
+public record OrganStatePayload(int mask, boolean open) implements CustomPayload {
+    public static final Id<OrganStatePayload> ID = new Id<>(Identifier.of(Ruletka.MOD_ID, "organ_state"));
+    public static final PacketCodec<RegistryByteBuf, OrganStatePayload> CODEC = PacketCodec.tuple(
+            PacketCodecs.VAR_INT, OrganStatePayload::mask,
+            PacketCodecs.BOOL, OrganStatePayload::open,
+            OrganStatePayload::new);
+
+    @Override
+    public Id<? extends CustomPayload> getId() {
+        return ID;
+    }
+}
