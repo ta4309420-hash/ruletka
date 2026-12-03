@@ -369,6 +369,103 @@ public final class Manager {
 
     // ───────────── апгрейдер ─────────────
 
+    // ───────────── страйки ─────────────
+
+    public static final int STRIKE_MIN = 20000;   // минимальная ценность предмета для страйков
+    public static final int STRIKE_STEP = 28;     // тиков на одно кручение (клиент показывает так же)
+
+    /** Бонус за серию выигрышей подряд: 1-й x1, 2-й x1.25, ... максимум x3. */
+    public static double strikeWeight(int streak) {
+        return Math.min(3.0, 1.0 + 0.25 * (streak - 1));
+    }
+
+    /** Матожидание суммы весов выигрышей (чтобы награда в среднем равнялась ставке). */
+    private static double expectedWeight(int n, double q) {
+        double[] dist = new double[n + 2];
+        dist[0] = 1;
+        double a = 0;
+        for (int i = 0; i < n; i++) {
+            double[] next = new double[n + 2];
+            for (int s = 0; s <= i; s++) {
+                if (dist[s] == 0) continue;
+                a += dist[s] * q * strikeWeight(s + 1);
+                next[s + 1] += dist[s] * q;
+                next[0] += dist[s] * (1 - q);
+            }
+            dist = next;
+        }
+        return a;
+    }
+
+    public static void strike(ServerPlayerEntity p, int tenths, boolean whole, int slot, int strikes) {
+        int now = server.getTicks();
+        if (UPGRADE_BUSY.getOrDefault(p.getUuid(), 0) > now) return;
+        if (slot < 0 || slot >= 36) return;
+        strikes = Math.max(2, Math.min(20, strikes));
+        tenths = Math.max(1, Math.min(950, tenths));
+
+        ItemStack st = p.getInventory().getStack(slot);
+        if (st.isEmpty()) {
+            p.sendMessage(Text.literal("Положи предмет в апгрейдер!").formatted(Formatting.RED), true);
+            return;
+        }
+        int n = whole ? st.getCount() : 1;
+        long inValue = (long) Values.of(st.getItem()) * n;
+        long need = STRIKE_MIN;
+        if (inValue < need) {
+            p.sendMessage(Text.literal("Для страйков нужен предмет минимум на " + need
+                    + " (у тебя " + inValue + ").").formatted(Formatting.RED), true);
+            return;
+        }
+
+        double q = tenths / 1000.0;
+        double a = expectedWeight(strikes, q);
+        List<Integer> rolls = new ArrayList<>();
+        double sumW = 0;
+        int streak = 0;
+        StringBuilder line = new StringBuilder();
+        for (int i = 0; i < strikes; i++) {
+            int r = RNG.nextInt(10000);
+            rolls.add(r);
+            if (r < tenths * 10) {
+                streak++;
+                sumW += strikeWeight(streak);
+                line.append('✔');
+            } else {
+                streak = 0;
+                line.append('✘');
+            }
+        }
+        long bank = Math.min(1_500_000_000L, Math.round(inValue * sumW / a));
+
+        st.decrement(n);
+        int delay = strikes * STRIKE_STEP + 10;
+        UPGRADE_BUSY.put(p.getUuid(), now + delay + 10);
+        ServerPlayNetworking.send(p, new StrikeResultPayload(tenths, rolls, (int) bank));
+
+        UUID uid = p.getUuid();
+        String res = line.toString();
+        int fStrikes = strikes;
+        later(delay, () -> {
+            if (server == null) return;
+            ServerPlayerEntity q2 = server.getPlayerManager().getPlayer(uid);
+            if (q2 == null) return;
+            List<ItemStack> loot = Values.payout(bank);
+            for (ItemStack s : loot) q2.getInventory().offerOrDrop(s.copy());
+            MutableText lt = Text.literal("");
+            for (int i = 0; i < loot.size(); i++) {
+                if (i > 0) lt.append(Text.literal(", "));
+                lt.append(Text.literal(loot.get(i).getCount() + "× ")).append(loot.get(i).getName());
+            }
+            if (loot.isEmpty()) lt.append(Text.literal("ничего"));
+            q2.sendMessage(Text.literal("⚡ Страйки (" + fStrikes + "): " + res + "  Банк: " + bank + ". ")
+                    .formatted(Formatting.GOLD).append(lt.formatted(Formatting.YELLOW)), false);
+            q2.getServerWorld().playSound(null, q2.getBlockPos(),
+                    bank > 0 ? SoundEvents.ENTITY_PLAYER_LEVELUP : SoundEvents.ENTITY_VILLAGER_NO,
+                    SoundCategory.PLAYERS, 1f, 1f);
+        });
+    }
+
     public static void upgrade(ServerPlayerEntity p, int tenths, boolean whole, int slot, String targetId, int count) {
         int now = server.getTicks();
         if (UPGRADE_BUSY.getOrDefault(p.getUuid(), 0) > now) return;

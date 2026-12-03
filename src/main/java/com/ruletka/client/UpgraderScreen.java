@@ -183,6 +183,10 @@ public class UpgraderScreen extends Screen {
         });
         addDrawableChild(search);
 
+        addDrawableChild(ButtonWidget.builder(Text.literal("СТРАЙКИ >"),
+                b -> MinecraftClient.getInstance().setScreen(new StrikeScreen()))
+                .dimensions(width - 100, 4, 96, 16).build());
+
         rebuild();
         refresh();
     }

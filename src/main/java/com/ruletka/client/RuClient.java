@@ -5,6 +5,7 @@ import org.lwjgl.glfw.GLFW;
 import com.ruletka.Entries;
 import com.ruletka.OrganStatePayload;
 import com.ruletka.RoulettePayload;
+import com.ruletka.StrikeResultPayload;
 import com.ruletka.SyncPayload;
 import com.ruletka.UpgradeResultPayload;
 
@@ -30,6 +31,7 @@ public class RuClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(RoulettePayload.ID, (payload, ctx) -> RouletteHud.start(payload));
         ClientPlayNetworking.registerGlobalReceiver(SyncPayload.ID, (payload, ctx) -> RouletteHud.sync(payload));
         ClientPlayNetworking.registerGlobalReceiver(UpgradeResultPayload.ID, (payload, ctx) -> UpgraderScreen.onResult(payload));
+        ClientPlayNetworking.registerGlobalReceiver(StrikeResultPayload.ID, (payload, ctx) -> StrikeScreen.onResult(payload));
         ClientPlayNetworking.registerGlobalReceiver(OrganStatePayload.ID, (payload, ctx) -> {
             MinecraftClient mc = MinecraftClient.getInstance();
             OrganScreen cur = OrganScreen.current();
